@@ -4,9 +4,9 @@ import {
     BRICK_HEIGHT,
     BRICKS_HORIZONTAL,
     BRICKS_VERTICAL,
-    COLOR_PER_ROW,
-    GAP_HORIZONTAL,
-    GAP_VERTICAL,
+    BRICK_COLOR_PER_ROW,
+    BRICK_GAP_HORIZONTAL,
+    BRICK_GAP_VERTICAL,
     PAD_HEIGHT,
     PAD_OFFSET,
     PAD_SPEED,
@@ -20,56 +20,47 @@ import {
 import collision from './collision.js'
 import drawing from './drawing.js'
 
-const refreshes = Number.parseInt(localStorage.getItem('refreshes') || '0') + 1
-localStorage.setItem('refreshes', refreshes.toString())
-
-console.log(`Refreshed ${refreshes} times`)
-
+// Objekt koji predstavlja moguće akcije igrača, te jesu li pritisnute (true) ili ne (false, default)
 const inputActions = {
     space: false,
     left: false,
     right: false,
 }
 
-/** @param {KeyboardEvent} ev  */
-function onKeyDown(ev) {
+/**
+ * @param {string} key Uz koju tipku je vezan događaj
+ * @param {'pressed' | 'released'} action Je li tipka pritisnuta ili puštena
+ */
+function handleKeyEvent(key, action) {
+    const bAction = action === 'pressed'
+
+    if (key == ' ') {
+        inputActions.space = bAction
+    } else if (key == 'a') {
+        inputActions.left = bAction
+    } else if (key == 'd') {
+        inputActions.right = bAction
+    }
+}
+
+document.addEventListener('keydown', (ev) => {
     if (ev.repeat) {
         return
     }
-
-    if (ev.key == ' ') {
-        inputActions.space = true
-    } else if (ev.key == 'a') {
-        inputActions.left = true
-    } else if (ev.key == 'd') {
-        inputActions.right = true
-    }
-}
-document.addEventListener('keydown', onKeyDown)
-
-/** @param {KeyboardEvent} ev  */
-function onKeyUp(ev) {
-    if (ev.repeat) {
-        return
-    }
-
-    if (ev.key == ' ') {
-        inputActions.space = false
-    } else if (ev.key == 'a') {
-        inputActions.left = false
-    } else if (ev.key == 'd') {
-        inputActions.right = false
-    }
-}
-document.addEventListener('keyup', onKeyUp)
+    handleKeyEvent(ev.key, 'pressed')
+})
+document.addEventListener('keyup', (ev) => {
+    handleKeyEvent(ev.key, 'released')
+})
 
 const actx = new AudioContext()
 /** @type {AudioBuffers} */
 const buffers = {}
 
 /**
- * @param {string} name
- * @param {string} url
+ * Učitaj audio zvuk iz URL-a za buduće korištenje
+ * @param {string} name Ime audio zvuka
+ * @param {string} url URL audio zvuka
  */
 async function preload(name, url) {
     const res = await fetch(url)
@@ -78,7 +69,8 @@ async function preload(name, url) {
 }
 
 /**
- * @param {string} name
+ * Pusti učitani audio zvuk da svira
+ * @param {string} name Ime audio zvuka
  */
 function play(name) {
     if (actx.state === 'suspended') actx.resume() // needed after autoplay block
@@ -88,11 +80,14 @@ function play(name) {
     source.start(0)
 }
 
-await preload('brick_break', 'brick_break.ogg')
-await preload('collision', 'collision.ogg')
-await preload('game_over', 'game_over.ogg')
-await preload('milestone', 'milestone.ogg')
-await preload('win', 'win.ogg')
+// Učitavanje korištenih zvukova
+await Promise.all([
+    preload('brick_break', 'brick_break.ogg'),
+    preload('collision', 'collision.ogg'),
+    preload('game_over', 'game_over.ogg'),
+    preload('milestone', 'milestone.ogg'),
+    preload('win', 'win.ogg'),
+])
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('gamearea'))
 const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
@@ -102,23 +97,26 @@ const state = {
     gameState: 'intro',
 }
 
+// Inicijalizacija state objekta pri početku igre
 function initGameState() {
     const bricks = []
 
-    // Width and height of a single brick
-    const width = (canvas.width - (BRICKS_HORIZONTAL + 1) * GAP_HORIZONTAL) / BRICKS_HORIZONTAL
+    // Širinu cigle računamo prema preddefiniranim veličinama canvas objekta i horizontalne udaljenosti između cigli
+    const width =
+        (canvas.width - (BRICKS_HORIZONTAL + 1) * BRICK_GAP_HORIZONTAL) / BRICKS_HORIZONTAL
     const height = BRICK_HEIGHT
 
+    // Stvaramo 50 cigli po retcima i stupcima, ubacujemo njihova svojstva u bricks listu
     for (let r = 0; r < BRICKS_VERTICAL; r++) {
         for (let c = 0; c < BRICKS_HORIZONTAL; c++) {
             bricks.push({
                 width,
                 height,
                 pos: {
-                    x: (GAP_HORIZONTAL + width) * c + GAP_HORIZONTAL,
-                    y: (GAP_VERTICAL + height) * r + GAP_VERTICAL + BRICK_OFFSET,
+                    x: (BRICK_GAP_HORIZONTAL + width) * c + BRICK_GAP_HORIZONTAL,
+                    y: (BRICK_GAP_VERTICAL + height) * r + BRICK_GAP_VERTICAL + BRICK_OFFSET,
                 },
-                color: COLOR_PER_ROW[r],
+                color: BRICK_COLOR_PER_ROW[r],
                 pts: POINTS_PER_ROW[r],
             })
         }
@@ -126,6 +124,7 @@ function initGameState() {
 
     state.entities = {
         bricks,
+        // Svojstva palice
         pad: {
             width: PAD_WIDTH,
             height: PAD_HEIGHT,
@@ -135,6 +134,7 @@ function initGameState() {
             },
             color: 'white',
         },
+        // Svojstva loptice
         ball: {
             width: BALL_SIZE,
             height: BALL_SIZE,
@@ -142,6 +142,7 @@ function initGameState() {
                 x: (canvas.width - BALL_SIZE) / 2,
                 y: canvas.height - BALL_SIZE - PAD_HEIGHT - PAD_OFFSET,
             },
+            // Nasumičan smjer loptice na početku igre
             vel: {
                 x: Math.random() >= 0.5 ? BALL_INITIAL_SPEED : -BALL_INITIAL_SPEED,
                 y: -BALL_INITIAL_SPEED,
@@ -152,19 +153,26 @@ function initGameState() {
 
     state.pts = 0
 
+    // Zvuk kolizije korišten i kao zvuk početka igre
     play('collision')
 }
 
-/** @param {number} dt */
+/**
+ * Napravi promjene na stanjima objekata ovisno o mođusobnom odnosu (kolizije i sl.), korisničkom unosu i vremenskom razmaku
+ * @param {number} dt Vremenski razmak između trenutnog i prethodnog frame-a
+ */
 function update(dt) {
     if (state.gameState == 'intro' && inputActions.space) {
+        // Pokreni igru
         state.gameState = 'running'
         initGameState()
     } else if (state.gameState == 'running') {
+        // Provjera se vrši da zadovoljim typechecker, također forsira korektnost koda
         if (state.entities === undefined || state.pts === undefined) {
             throw Error('Game was not properly initialized')
         }
 
+        // Pomjeramo lopte i palicu
         const ball = state.entities.ball
 
         ball.pos.x += ball.vel.x * dt
@@ -178,6 +186,7 @@ function update(dt) {
             pad.pos.x = canvas.width - PAD_WIDTH
         }
 
+        // Provjera kolizije loptice i palice, treba li lopticu "odbiti" od palicu
         let status = collision.checkCollision(ball, pad)
         if (status.collision) {
             ball.vel.y = -ball.vel.y
@@ -185,6 +194,7 @@ function update(dt) {
             play('collision')
         }
 
+        // Provjera treba li lopticu odbiti od rubove canvas elementa
         if (ball.pos.x < 0) {
             ball.vel.x = -ball.vel.x
             ball.pos.x = 0
@@ -198,6 +208,7 @@ function update(dt) {
             ball.pos.y = 0
             play('collision')
         } else if (ball.pos.y > canvas.height) {
+            // Ako je loptica otišla u donji rub, onda je igra "izgubljena"
             state.gameState = 'game-over'
             if (state.pts > Number.parseInt(localStorage.getItem('highscore') || '0')) {
                 localStorage.setItem('highscore', state.pts.toString())
@@ -205,12 +216,14 @@ function update(dt) {
             play('game_over')
         }
 
+        // Tražimo prvu ciglu s kojom se sudara loptica
         const i = state.entities.bricks.findIndex((brick) => {
             const status = collision.checkCollision(ball, brick)
             if (status.collision) {
                 return true
             }
         })
+        // Ukoliko je došlo do kolizije, uklanjamo tu ciglu, ako je moguće od nju odbijamo kuglicu s ubrzanjem, i provjeravamo je li igra osvojena
         if (i !== -1) {
             const brick = state.entities.bricks.splice(i, 1)[0]
 
@@ -229,30 +242,33 @@ function update(dt) {
 
             const status = collision.checkCollision(ball, brick)
             if (status.direction === undefined) {
-                throw Error('The direction should have been determined for the collision')
-            }
-
-            if (status.direction.y !== 0) {
-                ball.pos.y =
-                    brick.pos.y +
-                    brick.height * Number(status.direction.y > 0) -
-                    ball.height * Number(status.direction.y < 0)
-                ball.vel.y = -ball.vel.y
-            } else if (status.direction.x !== 0) {
-                ball.pos.x =
-                    brick.pos.x +
-                    brick.width * Number(status.direction.x > 0) -
-                    ball.width * Number(status.direction.x < 0)
-                ball.vel.x = -ball.vel.x
+                console.warn('The direction should have been determined for the collision')
+            } else {
+                if (status.direction.y !== 0) {
+                    ball.pos.y =
+                        brick.pos.y +
+                        brick.height * Number(status.direction.y > 0) -
+                        ball.height * Number(status.direction.y < 0)
+                    ball.vel.y = -ball.vel.y
+                } else if (status.direction.x !== 0) {
+                    ball.pos.x =
+                        brick.pos.x +
+                        brick.width * Number(status.direction.x > 0) -
+                        ball.width * Number(status.direction.x < 0)
+                    ball.vel.x = -ball.vel.x
+                }
             }
         }
     }
 }
 
+// Iscrtaj sve objekte u igri
 function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
 
     if (state.gameState == 'intro') {
+        // Iscrtaj "početni ekran"
+
         ctx.fillStyle = 'white'
 
         const metrics = drawing.drawText(
@@ -273,6 +289,7 @@ function render() {
             throw Error('Game was not properly initialized')
         }
 
+        // Iscrtavanje bodova
         drawing.drawText(
             ctx,
             state.pts.toString(),
@@ -286,12 +303,14 @@ function render() {
             { size: 36, bold: true, align: 'right', baseline: 'top' },
         )
 
+        // Iscrtavanje svih entiteta
         for (const brick of state.entities.bricks) {
             drawing.drawEntity(ctx, brick)
         }
         drawing.drawEntity(ctx, state.entities.pad)
         drawing.drawEntity(ctx, state.entities.ball)
     } else if (state.gameState == 'game-over') {
+        // Iscrtaj ekran "izgubljene" igre
         drawing.drawText(
             ctx,
             'GAME OVER',
@@ -299,6 +318,7 @@ function render() {
             { color: 'yellow', size: 40, bold: true },
         )
     } else if (state.gameState == 'win') {
+        // Iscrtaj ekran "osvojene" igre
         drawing.drawText(
             ctx,
             'YOU WON',
@@ -308,15 +328,22 @@ function render() {
     }
 }
 
+// Varijabla koja drži vrijeme prethodnog frame-a
 let pt = 0
+
 /** @param {number} t */
 function onAnimationFrame(t) {
+    // Izračun delta vremena (vremenskog razmaka)
     const dt = (t - pt) / 1000
     pt = t
 
+    // Ažuriranje i crtanje scene
     update(dt)
     render()
+
+    // Ponovno tražimo frame
     requestAnimationFrame(onAnimationFrame)
 }
 
+// Tražimo prvi frame
 requestAnimationFrame(onAnimationFrame)

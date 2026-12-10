@@ -10,5 +10,5 @@
         "skipLibCheck": true,
         "resolveJsonModule": true
     },
-    "include": ["*.js", "*.d.ts"]
+    "include": ["root/*.js", "global.d.ts"]
 }

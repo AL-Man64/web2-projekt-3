@@ -1,7 +1,8 @@
 /**
- * @param {Entity} e1
- * @param {Entity} e2
- * @returns {CollisionStatus}
+ * Provjeri status kolizije dva Entity objekta
+ * @param {Entity} e1 Prvi entitet
+ * @param {Entity} e2 Drugi entitet
+ * @returns {CollisionStatus} Status kolizije koji sadrži vrijednosti je li došlo do kolizije, i, ako se može odrediti, iz kojeg smjera (približno) je prvi objekt kolidirao sa drugim
  */
 function checkCollision(e1, e2) {
     const collision =

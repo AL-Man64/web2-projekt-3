@@ -1,9 +1,9 @@
 /**
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} text
- * @param {Vec2D} pos
- * @param {TextProperties} props
- * @returns {TextMetrics}
+ * @param {CanvasRenderingContext2D} ctx 2D kontekst canvas elementa
+ * @param {string} text Tekst koji treba napisati
+ * @param {Vec2D} pos Pozicija teksta koji treba napisati
+ * @param {TextProperties} props Opcije teksta (položaj, font, boja)
+ * @returns {TextMetrics} Veličine upravo ispisanog teksta
  */
 function drawText(ctx, text, pos, props) {
     let font = `${props.size || '18'}px helvetica`
@@ -31,8 +31,8 @@ function drawText(ctx, text, pos, props) {
 }
 
 /**
- * @param {CanvasRenderingContext2D} ctx
- * @param {DrawableEntity} e
+ * @param {CanvasRenderingContext2D} ctx 2D kontekst canvas elementa
+ * @param {DrawableEntity} e Entitet koji treba nacrtati
  */
 function drawEntity(ctx, e) {
     ctx.fillStyle = e.color
