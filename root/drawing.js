@@ -39,7 +39,6 @@ function drawEntity(ctx, e) {
     ctx.shadowColor = e.color
     ctx.shadowOffsetX = 4
     ctx.shadowOffsetY = 2
-    ctx.shadowBlur = 2
 
     ctx.fillRect(e.pos.x, e.pos.y, e.width, e.height)
 
@@ -47,7 +46,6 @@ function drawEntity(ctx, e) {
     ctx.shadowColor = 'white'
     ctx.shadowOffsetX = 0
     ctx.shadowOffsetY = 0
-    ctx.shadowBlur = 0
 }
 
 export default { drawText, drawEntity }
